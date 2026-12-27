@@ -12,7 +12,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
@@ -65,11 +64,7 @@ public class EventListener implements Listener {
         enchantmentManager.dispatchEvent(event);
     }
 
-    @EventHandler
-    public void onEntityDamageByEntity(EntityDamageByEntityEvent event) {
-        enchantmentManager.dispatchEvent(event);
-    }
-
+    // 实体攻击与普通伤害共享 HandlerList，由下方入口按实际事件类型分发一次。
     @EventHandler
     public void onEntityDamage(EntityDamageEvent event) {
         enchantmentManager.dispatchEvent(event);
@@ -90,7 +85,7 @@ public class EventListener implements Listener {
         enchantmentManager.dispatchEvent(event);
     }
 
-    @EventHandler
+    @EventHandler(priority = org.bukkit.event.EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerDeath(PlayerDeathEvent event) {
         enchantmentManager.dispatchEvent(event);
     }

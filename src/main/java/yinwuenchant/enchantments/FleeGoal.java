@@ -24,8 +24,11 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class FleeGoal {
 
-    private final Set<UUID> fleeing = ConcurrentHashMap.newKeySet();
-    private final Map<UUID, ScheduledTask> fleeingTasks = new ConcurrentHashMap<>();
+    // 每次恐吓独立持有任务。旧回调退休时不能取消重载后的新任务。
+    private final Map<UUID, Session> fleeing = new ConcurrentHashMap<>();
+    private static final class Session {
+        volatile ScheduledTask move;
+    }
 
     /**
      * 让玩家恐吓周围的指定类型怪物。
@@ -51,17 +54,21 @@ public class FleeGoal {
             @SuppressWarnings("unchecked")
             T mob = (T) entity;
             // 已在逃跑中的怪物跳过（其 fleeOnce 递归会持续维护逃跑状态）
-            if (!fleeing.add(mob.getUniqueId())) continue;
-            fleeOnce(mob, playerLoc, player, plugin, mobType, range, fleeSpeed, fleeTicks, sound, particle);
+            Session session = new Session();
+            if (fleeing.putIfAbsent(mob.getUniqueId(), session) != null) continue;
+            fleeOnce(mob, playerLoc, player, plugin, mobType, range, fleeSpeed, fleeTicks, sound, particle, session);
         }
     }
 
     /** 执行一次逃跑，并在 fleeTicks 后若玩家仍在范围内则继续逃跑 */
     private <T extends Mob> void fleeOnce(T mob, Location fleeFrom, Player player, Plugin plugin,
                                           Class<T> mobType, double range, double fleeSpeed,
-                                          int fleeTicks, Sound sound, Particle particle) {
-        mob.getScheduler().run(plugin, task -> {
-            if (!mob.isValid()) { cleanup(mob); return; }
+                                          int fleeTicks, Sound sound, Particle particle, Session session) {
+        UUID id = mob.getUniqueId();
+        Runnable stop = () -> cleanup(id, session);
+        if (mob.getScheduler().run(plugin, task -> {
+            if (fleeing.get(id) != session) return;
+            if (!mob.isValid()) { stop.run(); return; }
             mob.setTarget(null);
 
             // 取消苦力怕引线，防止引线状态下无视逃跑直接爆炸（0 = 不点燃）
@@ -78,34 +85,40 @@ public class FleeGoal {
             }
 
             // 持续刷新逃跑路径（主动攻击型怪物 AI 会覆盖 moveTo，需不断拉回）
-            startFleeMove(mob, plugin, fleeFrom, fleeSpeed);
+            startFleeMove(mob, plugin, fleeFrom, fleeSpeed, id, session);
 
             // fleeTicks 后重新检测：玩家仍在范围内则继续逃，否则结束
-            mob.getScheduler().runDelayed(plugin, t -> {
-                if (!mob.isValid()) { cleanup(mob); return; }
+            if (mob.getScheduler().runDelayed(plugin, t -> {
+                if (fleeing.get(id) != session) return;
+                if (!mob.isValid()) { stop.run(); return; }
                 Location mobLoc = mob.getLocation().clone(); // mob 线程读取快照
                 // 切到玩家线程读取玩家位置并判断距离（Folia 跨区域安全）
-                player.getScheduler().run(plugin, t2 -> {
-                    if (!player.isOnline()) { cleanup(mob); return; }
+                if (player.getScheduler().run(plugin, t2 -> {
+                    if (fleeing.get(id) != session) return;
+                    if (!player.isOnline()) { stop.run(); return; }
                     Location pLoc = player.getLocation();
-                    if (pLoc.distanceSquared(mobLoc) <= range * range) {
+                    if (pLoc.getWorld() == mobLoc.getWorld() && pLoc.distanceSquared(mobLoc) <= range * range) {
                         fleeOnce(mob, pLoc, player, plugin, mobType,
-                            range, fleeSpeed, fleeTicks, sound, particle);
+                            range, fleeSpeed, fleeTicks, sound, particle, session);
                     } else {
-                        cleanup(mob);
+                        stop.run();
                     }
-                }, null);
-            }, null, fleeTicks);
-        }, null);
+                }, stop) == null) stop.run();
+            }, stop, fleeTicks) == null) stop.run();
+        }, stop) == null) stop.run();
     }
 
     /** 持续刷新怪物的逃跑移动，直到逃跑结束 */
-    private void startFleeMove(Mob mob, Plugin plugin, Location fleeFrom, double fleeSpeed) {
-        ScheduledTask old = fleeingTasks.remove(mob.getUniqueId());
+    private void startFleeMove(Mob mob, Plugin plugin, Location fleeFrom, double fleeSpeed, UUID id, Session session) {
+        ScheduledTask old = session.move;
         if (old != null && !old.isCancelled()) old.cancel();
 
         ScheduledTask task = mob.getScheduler().runAtFixedRate(plugin, t -> {
-            if (!mob.isValid()) { t.cancel(); fleeingTasks.remove(mob.getUniqueId()); return; }
+            if (fleeing.get(id) != session || !mob.isValid()) {
+                t.cancel();
+                cleanup(id, session);
+                return;
+            }
             mob.setTarget(null);
             Vector dir = mob.getLocation().toVector().subtract(fleeFrom.toVector());
             if (dir.lengthSquared() < 0.01) return;
@@ -117,22 +130,20 @@ public class FleeGoal {
                 Location away = mob.getLocation().add(dir.multiply(8));
                 mob.getPathfinder().moveTo(away, fleeSpeed);
             }
-        }, null, 1L, 5L);
-        fleeingTasks.put(mob.getUniqueId(), task);
+        }, () -> cleanup(id, session), 1L, 5L);
+        session.move = task;
+        if (task == null) cleanup(id, session);
+        else if (fleeing.get(id) != session) task.cancel();
     }
 
-    private void cleanup(Mob mob) {
-        ScheduledTask task = fleeingTasks.remove(mob.getUniqueId());
+    private void cleanup(UUID id, Session session) {
+        if (!fleeing.remove(id, session)) return;
+        ScheduledTask task = session.move;
         if (task != null && !task.isCancelled()) task.cancel();
-        fleeing.remove(mob.getUniqueId());
     }
 
     public void clear() {
-        for (ScheduledTask task : fleeingTasks.values()) {
-            if (task != null && !task.isCancelled()) task.cancel();
-        }
-        fleeingTasks.clear();
-        fleeing.clear();
+        fleeing.forEach(this::cleanup);
     }
 
     /** 检查新生成的怪物附近是否有已激活的玩家（用于 CreatureSpawnEvent 回调） */

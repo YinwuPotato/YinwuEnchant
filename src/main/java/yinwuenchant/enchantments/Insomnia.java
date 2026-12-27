@@ -42,18 +42,29 @@ public class Insomnia extends CustomEnchantment {
         return Component.text("失眠");
     }
 
+    private volatile io.papermc.paper.threadedregions.scheduler.ScheduledTask scanTask;
+
+    private void stopScan() {
+        var previous = scanTask;
+        scanTask = null;
+        if (previous != null) previous.cancel();
+    }
+
     @Override
-    public void onEnable() {
+    public synchronized void onEnable() {
+        stopScan();
         if (!plugin.getConfigManager().isEnchantmentEnabled("insomnia")) {
             return;
         }
         if (plugin.getConfigManager().getBoolean("debug")) {
             plugin.getLogger().fine("[失眠] 已启用");
         }
+        startNightBuffTask();
     }
 
     @Override
-    public void onDisable() {
+    public synchronized void onDisable() {
+        stopScan();
         if (plugin.getConfigManager().getBoolean("debug")) {
             plugin.getLogger().fine("[失眠] 已禁用");
         }
@@ -65,7 +76,6 @@ public class Insomnia extends CustomEnchantment {
             PlayerBedEnterEvent.class,
             this::onBedEnter
         );
-        startNightBuffTask();
     }
 
     /**
@@ -128,10 +138,10 @@ public class Insomnia extends CustomEnchantment {
 
     /** 夜晚给戴失眠头盔的玩家力量+夜视（代价换收益） */
     private void startNightBuffTask() {
-        Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, (task) -> {
+        scanTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, (task) -> {
             for (Player player : Bukkit.getOnlinePlayers()) {
                 player.getScheduler().run(plugin, (t) -> {
-                    if (!player.isOnline()) return;
+                    if (scanTask != task || !player.isOnline()) return;
                     ItemStack helmet = player.getInventory().getHelmet();
                     if (helmet == null || helmet.getType().isAir() || !hasEnchantment(helmet)) return;
                     long time = player.getWorld().getTime();

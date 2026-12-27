@@ -25,27 +25,40 @@ public class PhantomProtection extends CustomEnchantment {
 
     @Override public Component displayName(int level) { return Component.text("幻影"); }
 
+    private volatile io.papermc.paper.threadedregions.scheduler.ScheduledTask scanTask;
+
+    private void stopScan() {
+        var previous = scanTask;
+        scanTask = null;
+        if (previous != null) previous.cancel();
+    }
+
     @Override
-    public void onEnable() {
+    public synchronized void onEnable() {
+        stopScan();
         if (!configManager.isEnchantmentEnabled("phantom")) return;
         scanRange = plugin.getConfig().getDouble("enchantments.phantom.scan-range", 48.0);
         int interval = plugin.getConfig().getInt("enchantments.phantom.scan-interval", 40);
 
         // 周期检测：实时读取玩家胸甲/鞘翅，有幻影附魔则驱赶周围幻翼
-        Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> {
+        scanTask = Bukkit.getGlobalRegionScheduler().runAtFixedRate(plugin, task -> {
             for (Player player : plugin.getServer().getOnlinePlayers()) {
                 player.getScheduler().run(plugin, t -> {
+                    if (scanTask != task || !player.isOnline()) return;
                     var chest = player.getInventory().getChestplate();
                     if (hasEnchantment(chest)) {
                         fleeGoal.fleeFrom(player, plugin, Phantom.class, scanRange, 1.5, 40, null, null);
                     }
                 }, null);
             }
-        }, 1L, interval);
+        }, 1L, Math.max(1L, interval));
     }
 
     @Override
-    public void onDisable() { fleeGoal.clear(); }
+    public synchronized void onDisable() {
+        stopScan();
+        fleeGoal.clear();
+    }
 
     @Override
     public void registerEventSubscribers() {}

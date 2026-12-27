@@ -13,7 +13,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -32,8 +31,6 @@ public class Fury extends CustomEnchantment {
     private static final NamespacedKey ARMOR_KEY  = NamespacedKey.fromString("yinwuenchant:fury_armor");
 
     private final Set<UUID> activePlayers = ConcurrentHashMap.newKeySet();
-    /** 破甲去重守卫：同一攻击 100ms 内只应用一次 */
-    private final Map<String, Long> lastApplied = new ConcurrentHashMap<>();
     private ScheduledTask periodicTask;
 
     public Fury(YinwuEnchantments plugin) {
@@ -88,12 +85,6 @@ public class Fury extends CustomEnchantment {
 
             int level = plugin.getEnchantCache().getLevel(player.getUniqueId(), "fury");
             if (level <= 0) return;
-
-            long now = System.currentTimeMillis();
-            String key = player.getUniqueId() + "|" + target.getUniqueId();
-            Long last = lastApplied.get(key);
-            if (last != null && now - last < 100) return;
-            lastApplied.put(key, now);
 
             double penetration = 0.045 + 0.035 * (level - 1);
             double bonus = ArmorPenetration.penetrationBonus(e.getDamage(), penetration, target);

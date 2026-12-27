@@ -7,8 +7,6 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -37,9 +35,6 @@ public class Critical extends CustomEnchantment {
     @Override
     public void onDisable() {}
 
-    /** 去重守卫：同一攻击 100ms 内只应用一次（事件可能重触发） */
-    private final Map<String, Long> lastApplied = new ConcurrentHashMap<>();
-
     @Override
     public void registerEventSubscribers() {
         plugin.getEnchantmentManager().subscribeEvent(EntityDamageByEntityEvent.class, event -> {
@@ -50,12 +45,6 @@ public class Critical extends CustomEnchantment {
 
             int level = plugin.getEnchantCache().getLevel(player.getUniqueId(), "critical");
             if (level <= 0) return;
-
-            long now = System.currentTimeMillis();
-            String key = player.getUniqueId() + "|" + target.getUniqueId();
-            Long last = lastApplied.get(key);
-            if (last != null && now - last < 100) return;
-            lastApplied.put(key, now);
 
             double chancePerLevel = plugin.getConfigManager().getDouble("critical.chance-per-level");
             if (ThreadLocalRandom.current().nextDouble() >= chancePerLevel * level) return;

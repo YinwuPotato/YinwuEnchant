@@ -1,12 +1,20 @@
 # YinwuEnchant · 自定义附魔
 
-**v1.2.5** · [下载最新版](https://github.com/YinwuPotato/YinwuEnchant/releases/latest) · Java 21 · Paper / Folia · [LGPL-3.0](LICENSE)
+**v1.2.6** · [下载 YinwuEnchant-1.2.6.jar](https://github.com/YinwuPotato/YinwuEnchant/releases/download/v1.2.6/YinwuEnchant-1.2.6.jar) · [最新发布](https://github.com/YinwuPotato/YinwuEnchant/releases/latest) · Java 21 · Paper / Folia 1.21.8 · [LGPL-3.0](LICENSE)
 
 为装备和工具提供 34 个自定义附魔。附魔数据和开关状态随物品保存在 PersistentDataContainer（PDC）中，不写入原版附魔注册表。
 
+## v1.2.6 更新 · 灵魂绑定与附魔重载
+
+- 灵魂绑定通过 Paper 的死亡事件保留装备，同时从掉落列表移除对应物品。死亡已取消或已开启保留背包时跳过处理。
+- 重载或停用猫爪、狗头、幻影和失眠时取消旧的扫描任务，防止反复重载后效果叠加。怪物与玩家分属不同世界时跳过距离计算。
+- 实体攻击统一从伤害事件入口分发，避免同一次攻击重复处理。移除按攻击者和目标长期保存的去重记录。
+
+升级前请先让死亡画面中的玩家重生，确保旧版暂存在内存里的物品已归还。若同时安装死亡掉落或墓碑插件，建议在测试服检查交互。
+
 ## 安装与使用
 
-将 `YinwuEnchant-1.2.5.jar` 放入服务器的 `plugins/` 目录，然后重启服务器。发布包内含 [YinwuPluginLib 1.0.3](https://github.com/YinwuPotato/YinwuPluginLib)，无需单独安装共享库。
+将 `YinwuEnchant-1.2.6.jar` 放入服务器的 `plugins/` 目录，然后重启服务器。发布包内含 [YinwuPluginLib 1.0.4](https://github.com/YinwuPotato/YinwuPluginLib)，无需单独安装共享库。
 
 执行 `/ye gui` 浏览附魔，或执行 `/ye toggle` 打开开关界面。[默认配置](src/main/resources/config.yml) 中可调整获取概率和各附魔参数。
 
@@ -125,21 +133,21 @@ YinwuEnchant
 
 使用 JDK 21 和 Maven 3.9，按 Paper API 1.21.8 编译。仓库内的 [父 POM](parent/pom.xml) 管理编译和打包配置。
 
-首次构建，请先将 [YinwuPluginLib 1.0.3](https://github.com/YinwuPotato/YinwuPluginLib) 和它的父 POM 安装到本地 Maven 仓库。已有对应版本时可直接执行第二组命令。
+首次构建，请先将 [YinwuPluginLib 1.0.4](https://github.com/YinwuPotato/YinwuPluginLib) 和它的父 POM 安装到本地 Maven 仓库。已有对应版本时可直接执行第二组命令。
 
 ```bash
-git clone https://github.com/YinwuPotato/YinwuPluginLib.git
+git clone --branch v1.0.4 --depth 1 https://github.com/YinwuPotato/YinwuPluginLib.git
 cd YinwuPluginLib
 mvn -N -f parent/pom.xml install
 mvn clean install
 cd ..
 
-git clone https://github.com/YinwuPotato/YinwuEnchant.git
+git clone --branch v1.2.6 --depth 1 https://github.com/YinwuPotato/YinwuEnchant.git
 cd YinwuEnchant
 mvn clean package
 ```
 
-生成的文件为 `target/YinwuEnchant-1.2.5.jar`。请使用完整 JAR，`original-` 开头的文件不包含运行库。
+生成的文件为 `target/YinwuEnchant-1.2.6.jar`。请使用完整 JAR，`original-` 开头的文件不包含运行库。
 
 ## 相关链接
 
