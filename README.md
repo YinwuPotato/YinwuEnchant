@@ -1,13 +1,27 @@
-# YinwuEnchant — Yinwu附魔
-# YinwuEnchant — Custom Enchantments
+# YinwuEnchant · 自定义附魔
 
-**最新版本：v1.2.5** | [下载 Release](https://github.com/YinwuPotato/YinwuEnchant/releases/tag/v1.2.5)
+**v1.2.5** · [下载最新版](https://github.com/YinwuPotato/YinwuEnchant/releases/latest) · Java 21 · Paper / Folia · [LGPL-3.0](LICENSE)
 
-34 个自定义附魔，基于 PDC（PersistentDataContainer）存储，全部 Folia 线程安全。
+为装备和工具提供 34 个自定义附魔。附魔数据和开关状态随物品保存在 PersistentDataContainer（PDC）中，不写入原版附魔注册表。
 
-> ⚡ 完全兼容 Folia，正确处理跨区域调度；附魔以 PDC 存储于物品，非原版注册表注册。
+## 安装与使用
 
----
+将 `YinwuEnchant-1.2.5.jar` 放入服务器的 `plugins/` 目录，然后重启服务器。发布包内含 [YinwuPluginLib 1.0.3](https://github.com/YinwuPotato/YinwuPluginLib)，无需单独安装共享库。
+
+执行 `/ye gui` 浏览附魔，或执行 `/ye toggle` 打开开关界面。[默认配置](src/main/resources/config.yml) 中可调整获取概率和各附魔参数。
+
+## 命令
+
+主命令名是 `/yinwuenchant`，别名 `/ye`（下表用别名简写）。
+
+| 命令 | 说明 | 权限 |
+|------|------|------|
+| `/yinwuenchant` | 不带子命令 = 输出帮助 | `yinwu.enchant.use` |
+| `/ye gui` | 打开附魔目录 GUI | `yinwu.enchant.use` |
+| `/ye toggle` | 打开单物品附魔开关界面 | `yinwu.enchant.use` |
+| `/ye give <玩家> <附魔> [等级]` | 为目标玩家的主手物品附魔 | `yinwu.enchant.admin` |
+| `/ye givebook <玩家> <附魔> [等级]` | 给予附魔书 | `yinwu.enchant.admin` |
+| `/ye reload` | 重载配置 | `yinwu.enchant.admin` |
 
 ## 附魔列表
 
@@ -55,13 +69,9 @@
 
 > 5 个诅咒的怪物掉落概率均为 30%；附魔台路径由 `enchanting-table.include-curses: true` 控制。
 
----
-
 ## Deeper Dark 附魔拦截（v1.2.5 新增）
 
 Deeper Dark 数据包产出的原版附魔书（`deeper_dark:*`，行为靠数据包函数）在 Folia 上**不生效**。YinwuEnchant 在铁砧/附魔台自动拦截，将 `deeper_dark:clearsight / darkspeed / resonate / safefall / shrieker_sense / sonic_boom / undermine` 转换成对应的 YinwuEnchant 附魔，使其真正生效。
-
----
 
 ## 附魔独立开关（v1.2.4 新增，v1.2.5 优化）
 
@@ -78,16 +88,12 @@ Deeper Dark 数据包产出的原版附魔书（`deeper_dark:*`，行为靠数�
 - 开关状态写入物品 PDC，取出界面后永久生效；不影响物品原生属性与其他附魔
 - **诅咒类附魔（5 个）无法关闭**：显示锁定图标，点击无效（`setDisabled` 层也拒绝）
 
----
-
 ## 原版互斥
 
 通过 `getExclusiveEnchantments()` 自定义互斥关系，在附魔台/铁砧应用时检查跳过：
 
 - 熔化 / 丰收 ↔ **精准采集**（Silk Touch）
 - 熔岩行者 ↔ **冰霜行者**（Frost Walker）
-
----
 
 ## 获取方式
 
@@ -96,8 +102,6 @@ Deeper Dark 数据包产出的原版附魔书（`deeper_dark:*`，行为靠数�
 - **附魔台** — 附魔时按稀有度加权附加随机自定义附魔（可配概率/诅咒开关）
 - **铁砧合并** — 两本同等级附魔书可合并升级
 - **铁砧应用** — 附魔书应用到物品；v1.2.5 起**显示附魔花费**、支持 **shift+点击** 批量取走、满级重复合并不再显示冗余预览
-
----
 
 ## 架构
 
@@ -117,62 +121,32 @@ YinwuEnchant
 └── api/                    # EnchantAPIImpl（ServicesManager）
 ```
 
----
+## 从源码构建
 
-## 命令
+使用 JDK 21 和 Maven 3.9，按 Paper API 1.21.8 编译。仓库内的 [父 POM](parent/pom.xml) 管理编译和打包配置。
 
-主命令名是 `/yinwuenchant`，别名 `/ye`（下表用别名简写）。
-
-| 命令 | 说明 | 权限 |
-|------|------|------|
-| `/yinwuenchant` | 不带子命令 = 输出帮助 | `yinwu.enchant.use` |
-| `/ye gui` | 打开附魔目录 GUI | `yinwu.enchant.use` |
-| `/ye toggle` | 打开单物品附魔开关界面 | `yinwu.enchant.use` |
-| `/ye give <玩家> <附魔> [等级]` | 给予附魔物品 | `yinwu.enchant.admin` |
-| `/ye givebook <玩家> <附魔> [等级]` | 给予附魔书 | `yinwu.enchant.admin` |
-| `/ye reload` | 重载配置 | `yinwu.enchant.admin` |
-
----
-
-## 构建
+首次构建，请先将 [YinwuPluginLib 1.0.3](https://github.com/YinwuPotato/YinwuPluginLib) 和它的父 POM 安装到本地 Maven 仓库。已有对应版本时可直接执行第二组命令。
 
 ```bash
+git clone https://github.com/YinwuPotato/YinwuPluginLib.git
+cd YinwuPluginLib
+mvn -N -f parent/pom.xml install
+mvn clean install
+cd ..
+
 git clone https://github.com/YinwuPotato/YinwuEnchant.git
 cd YinwuEnchant
 mvn clean package
 ```
 
-产出：`target/YinwuEnchant-1.2.5.jar`
+生成的文件为 `target/YinwuEnchant-1.2.5.jar`。请使用完整 JAR，`original-` 开头的文件不包含运行库。
 
-> **前置步骤（首次构建必需）**：本插件依赖共享库 `YinwuPluginLib`，而它不在 Maven 中央仓库。
-> 首次构建前先克隆并安装一次：
->
-> ```bash
-> git clone https://github.com/YinwuPotato/YinwuPluginLib.git
-> cd YinwuPluginLib && mvn clean install
-> ```
->
-> 之后回到本仓库 `mvn clean package` 即可。父 POM（`net.yinwu:YinwuPlugins:1.0.1`）
-> 已随仓库提供在 `parent/pom.xml`，无需额外操作。
-
----
-
-## 依赖
-
-- **[YinwuPluginLib](https://github.com/YinwuPotato/YinwuPluginLib)**（**构建期**前置 —— 构建产物已把该库 shade 进 jar，服务器上**不需要**单独安装它）
-- **Paper API 1.21+**（provided）
-
----
-
-
-## License | 许可证
-
-LGPL-3.0 —— 见 [LICENSE](LICENSE)。
-
----
-
-## 链接
+## 相关链接
 
 - 仓库：[github.com/YinwuPotato/YinwuEnchant](https://github.com/YinwuPotato/YinwuEnchant)
 - 关联：[YinwuForge](https://github.com/YinwuPotato/YinwuForge) | [YinwuRaid](https://github.com/YinwuPotato/YinwuRaid)
 - 作者：Qumingjam
+
+## 许可证
+
+本项目采用 [GNU LGPL v3](LICENSE)。配套的 GNU GPL v3 全文见 [COPYING](COPYING)。
